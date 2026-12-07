@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SONIC 3D // Green Hill Ring Rush</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #4facfe;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* HUD Overlay */
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .hud-box {
+      background: rgba(0, 32, 96, 0.88);
+      border: 2px solid #ffd700;
+      border-radius: 12px;
+      padding: 8px 14px;
+      box-shadow: 0 4px 0 #001540;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-title {
+      font-size: clamp(0.95rem, 2.5vw, 1.35rem);
+      color: #ffd700;
+      font-style: italic;
+      text-shadow: 2px 2px 0 #000;
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 14px;
+      font-size: clamp(0.95rem, 2.5vw, 1.2rem);
+      align-items: center;
+    }
+
+    .hud-stats span {
+      color: #ffd700;
+    }
+
+    .btn-reset {
+      pointer-events: auto;
+      background: #0054d1;
+      color: #fff;
+      border: 2px solid #ffd700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    /* Super Sonic Banner */
+    #super-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) scale(0);
+      background: linear-gradient(90deg, #ff8c00, #ffd700, #ff8c00);
+      color: #000;
+      font-weight: 900;
+      font-size: clamp(0.85rem, 2.4vw, 1.15rem);
+      padding: 7px 20px;
+      border-radius: 999px;
+      border: 2px solid #fff;
+      box-shadow: 0 0 20px #ffd700;
+      transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #super-banner.active {
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Stage Clear Victory Modal */
+    #victory-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 14, 48, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+      padding: 20px;
+    }
+
+    #victory-screen.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .victory-card {
+      background: linear-gradient(160deg, #002b80 0%, #001440 100%);
+      border: 3px solid #ffd700;
+      border-radius: 22px;
+      padding: 28px 34px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65), 0 0 25px rgba(255, 215, 0, 0.45);
+      transform: scale(0.85);
+      transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #victory-screen.show .victory-card {
+      transform: scale(1);
+    }
+
+    .victory-badge {
+      display: inline-block;
+      background: #ffd700;
+      color: #001540;
+      font-weight: 900;
+      font-size: 0.8rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+
+    .victory-title {
+      font-size: clamp(1.6rem, 5vw, 2.2rem);
+      font-weight: 900;
+      font-style: italic;
+      color: #ffd700;
+      text-shadow: 3px 3px 0 #000;
+      margin-bottom: 6px;
+    }
+
+    .victory-sub {
+      color: #cce0ff;
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+
+    .victory-stats {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 215, 0, 0.4);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: #99bbff;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #ffd700;
+      margin-top: 2px;
+    }
+
+    .rank-s { color: #ffea00; text-shadow: 0 0 12px #ff9900; }
+    .rank-a { color: #00ff88; }
+    .rank-b { color: #4facfe; }
+    .rank-c { color: #ffffff; }
+
+    .btn-play-again {
+      background: linear-gradient(180deg, #ffe033 0%, #ffaa00 100%);
+      color: #001540;
+      border: 2px solid #fff;
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #995c00;
+      transition: transform 0.1s;
+    }
+
+    .btn-play-again:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #995c00;
+    }
+
+    /* Desktop Controls Hint */
+    .desktop-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 215, 0, 0.5);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .key {
+      background: #ffd700;
+      color: #000;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* Touch Controls (Mobile & Tablet) */
+    #joystick-zone {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(0, 32, 96, 0.45);
+      border: 3px solid rgba(255, 215, 0, 0.7);
+      z-index: 20;
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 50px;
+      height: 50px;
+      margin-top: -25px;
+      margin-left: -25px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffe866, #d4a000);
+      border: 2px solid #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+
+    .action-buttons {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      gap: 14px;
+      z-index: 20;
+    }
+
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      font-weight: 900;
+      font-size: 0.85rem;
+      color: #fff;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.4);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      touch-action: none;
+    }
+
+    .touch-btn:active {
+      transform: translateY(3px);
+    }
+
+    #btn-dash {
+      background: radial-gradient(circle at 30% 30%, #ff9900, #cc5500);
+    }
+
+    #btn-jump {
+      background: radial-gradient(circle at 30% 30%, #1e90ff, #0044aa);
+    }
+
+    @media (max-width: 768px) {
+      .desktop-hint { display: none; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+  <div class="hud-top">
+    <div class="hud-box hud-title">⚡ SONIC 3D</div>
+    <div class="hud-box hud-stats">
+      <div>RINGS: <span id="ringCount">0</span>/50</div>
+      <div><span id="timer">0.0</span>s</div>
+      <button class="btn-reset" onclick="resetGame()">↻ Reset</button>
+    </div>
+  </div>
+
+  <div id="super-banner">⚡ SUPER SONIC! REACH THE GOAL RING AT CENTER! ⚡</div>
+
+  <!-- Stage Clear Victory Overlay -->
+  <div id="victory-screen">
+    <div class="victory-card">
+      <div class="victory-badge">GREEN HILL ZONE // ACT 1</div>
+      <div class="victory-title">STAGE CLEAR!</div>
+      <div class="victory-sub">Super Sonic cleared all 50 Golden Rings!</div>
+      <div class="victory-stats">
+        <div>
+          <div class="stat-label">Rings</div>
+          <div class="stat-val" id="final-rings">50/50</div>
+        </div>
+        <div>
+          <div class="stat-label">Time</div>
+          <div class="stat-val" id="final-time">0.0s</div>
+        </div>
+        <div>
+          <div class="stat-label">Rank</div>
+          <div class="stat-val rank-s" id="final-rank">S</div>
+        </div>
+      </div>
+      <button class="btn-play-again" onclick="resetGame()">⚡ PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div class="desktop-hint">
+    <span class="key">WASD</span> / <span class="key">Arrows</span> Move &nbsp;|&nbsp;
+    <span class="key">Drag</span> Look Around &nbsp;|&nbsp;
+    <span class="key">Space</span> Jump &nbsp;|&nbsp;
+    <span class="key">Shift</span> Spin Dash
+  </div>
+
+  <!-- On-Screen Touch Controls for Phone & Tablet -->
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <div class="action-buttons">
+    <button class="touch-btn" id="btn-dash">SPIN<br>DASH</button>
+    <button class="touch-btn" id="btn-jump">JUMP</button>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <script>
+    // --- SAFE AUDIO SYNTHESIZER ---
+    let audioCtx = null;
+    function playSound(type) {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'ring') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(987.77, now);
+          osc.frequency.setValueAtTime(1318.51, now + 0.07);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'jump') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(600, now + 0.16);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } else if (type === 'dash') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === 'super') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.12, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.35);
+          });
+        } else if (type === 'victory') {
+          const melody = [
+            { f: 523.25, t: 0.00, d: 0.14 },
+            { f: 659.25, t: 0.14, d: 0.14 },
+            { f: 783.99, t: 0.28, d: 0.14 },
+            { f: 1046.50, t: 0.42, d: 0.28 },
+            { f: 783.99, t: 0.72, d: 0.15 },
+            { f: 1046.50, t: 0.89, d: 0.55 }
+          ];
+          melody.forEach(n => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(n.f, now + n.t);
+            gain.gain.setValueAtTime(0.09, now + n.t);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+            osc.start(now + n.t);
+            osc.stop(now + n.t + n.d);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // --- SCENE, CAMERA, RENDERER ---
+    const canvas = document.getElementById('game-canvas');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x4facfe);
+    scene.fog = new THREE.Fog(0x7cc8ff, 45, 135);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 250);
+    camera.position.set(0, 7.5, 22);
+    camera.lookAt(0, 1.5, 8);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // --- LIGHTING ---
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2e8b57, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5d6, 1.1);
+    sunLight.position.set(30, 55, 25);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    const d = 55;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // --- GREEN HILL ARENA ---
+    const ARENA_RADIUS = 52;
+
+    function createCheckerTexture(color1, color2) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = color1; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = color2;
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.fillRect(64, 64, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(20, 20);
+      return tex;
+    }
+
+    const groundGeo = new THREE.CircleGeometry(ARENA_RADIUS, 64);
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: createCheckerTexture('#2ecc71', '#27ae60'),
+      roughness: 0.75
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const rimGeo = new THREE.TorusGeometry(ARENA_RADIUS, 1.1, 12, 64);
+    const rimMat = new THREE.MeshStandardMaterial({
+      map: createCheckerTexture('#8d5524', '#c68642'),
+      roughness: 0.8
+    });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.4;
+    scene.add(rim);
+
+    // Platforms
+    const platforms = [];
+    const platMat = new THREE.MeshStandardMaterial({
+      map: createCheckerTexture('#a0522d', '#cd853f'),
+      roughness: 0.7
+    });
+    const grassTopMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71, roughness: 0.6 });
+
+    function addPlatform(x, y, z, w, h, d) {
+      const group = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), platMat);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      group.add(base);
+
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.35, d + 0.2), grassTopMat);
+      top.position.y = h / 2;
+      group.add(top);
+
+      group.position.set(x, y, z);
+      scene.add(group);
+      platforms.push({ x, y: y + h / 2 + 0.17, z, halfW: w / 2, halfD: d / 2 });
+    }
+
+    addPlatform(0, 1.2, -16, 10, 2.4, 8);
+    addPlatform(18, 2.2, -8, 9, 4.4, 9);
+    addPlatform(-18, 1.6, 10, 11, 3.2, 8);
+    addPlatform(0, 3.0, 22, 12, 6.0, 8);
+
+    // Palm Trees
+    function addPalmTree(x, z) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.55, 6, 8),
+        new THREE.MeshStandardMaterial({ color: 0x8d5524 })
+      );
+      trunk.position.y = 3;
+      tree.add(trunk);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e8449 });
+      for (let i = 0; i < 6; i++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.2, 5), leafMat);
+        leaf.position.y = 6;
+        leaf.rotation.z = Math.PI / 2.6;
+        leaf.rotation.y = (i * Math.PI) / 3;
+        leaf.translateY(1.3);
+        tree.add(leaf);
+      }
+      tree.position.set(x, 0, z);
+      scene.add(tree);
+    }
+    [[-28, -22], [28, -24], [-32, 18], [30, 22], [0, -36]].forEach(([x, z]) => addPalmTree(x, z));
+
+    // --- GIANT GOAL RING PORTAL (Appears at 50/50 Rings) ---
+    const goalGroup = new THREE.Group();
+    goalGroup.position.set(0, 3.2, 0);
+    goalGroup.visible = false;
+    scene.add(goalGroup);
+
+    const giantRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.8, 0.32, 16, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd700,
+        emissive: 0xff9900,
+        metalness: 0.85,
+        roughness: 0.15
+      })
+    );
+    goalGroup.add(giantRing);
+
+    const goalBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.5, 2.5, 36, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe066,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide
+      })
+    );
+    goalBeam.position.y = 15;
+    goalGroup.add(goalBeam);
+
+    // --- 3D SONIC MODEL ---
+    const blueMat = new THREE.MeshStandardMaterial({ color: 0x0054d1, roughness: 0.35 });
+    const peachMat = new THREE.MeshStandardMaterial({ color: 0xffcfa3, roughness: 0.5 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+    const greenEyeMat = new THREE.MeshStandardMaterial({ color: 0x18a558, roughness: 0.2 });
+    const redShoeMat = new THREE.MeshStandardMaterial({ color: 0xd91e18, roughness: 0.3 });
+
+    const player = new THREE.Group();
+    scene.add(player);
+
+    // Super Sonic golden aura ring around player
+    const superAura = new THREE.Mesh(
+      new THREE.TorusGeometry(1.45, 0.08, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffe033, transparent: true, opacity: 0.75 })
+    );
+    superAura.rotation.x = Math.PI / 2;
+    superAura.position.y = 0.2;
+    superAura.visible = false;
+    player.add(superAura);
+
+    const sonicMesh = new THREE.Group();
+    sonicMesh.position.y = 1.35;
+    player.add(sonicMesh);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.05, 0);
+    sonicMesh.add(headGroup);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 24), blueMat);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 20), peachMat);
+    muzzle.scale.set(1.2, 0.72, 0.85);
+    muzzle.position.set(0, -0.2, 0.54);
+    headGroup.add(muzzle);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), blackMat);
+    nose.position.set(0, -0.08, 0.9);
+    headGroup.add(nose);
+
+    [-0.17, 0.17].forEach(x => {
+      const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 16), whiteMat);
+      eyeW.scale.set(0.75, 1.2, 0.5);
+      eyeW.position.set(x, 0.1, 0.64);
+      headGroup.add(eyeW);
+
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), greenEyeMat);
+      iris.scale.set(0.7, 1.2, 0.5);
+      iris.position.set(x * 0.92, 0.1, 0.76);
+      headGroup.add(iris);
+    });
+
+    [-0.42, 0.42].forEach((x, idx) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 4), blueMat);
+      ear.position.set(x, 0.68, 0.05);
+      ear.rotation.z = idx === 0 ? 0.35 : -0.35;
+      headGroup.add(ear);
+    });
+
+    const quills = [];
+    const defaultQuillRotX = [];
+    [
+      { pos: [0, 0.3, -0.65], rot: [-1.1, 0, 0], s: 1.1 },
+      { pos: [0, -0.05, -0.72], rot: [-1.45, 0, 0], s: 1.05 },
+      { pos: [-0.38, 0.12, -0.55], rot: [-1.2, -0.35, 0.25], s: 0.95 },
+      { pos: [0.38, 0.12, -0.55], rot: [-1.2, 0.35, -0.25], s: 0.95 },
+    ].forEach(q => {
+      const quill = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 12), blueMat);
+      quill.position.set(...q.pos);
+      quill.rotation.set(...q.rot);
+      quill.scale.setScalar(q.s);
+      headGroup.add(quill);
+      quills.push(quill);
+      defaultQuillRotX.push(q.rot[0]);
+    });
+
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 20), blueMat);
+    torso.scale.set(0.92, 1.15, 0.85);
+    torso.castShadow = true;
+    sonicMesh.add(torso);
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 16), peachMat);
+    belly.scale.set(0.88, 1.0, 0.55);
+    belly.position.set(0, 0, 0.24);
+    sonicMesh.add(belly);
+
+    function makeLimb(x, y, isArm) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, 0);
+      const limb = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 0.55, 10),
+        isArm ? peachMat : blueMat
+      );
+      limb.position.y = -0.27;
+      pivot.add(limb);
+
+      if (isArm) {
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 12), whiteMat);
+        glove.position.y = -0.55;
+        pivot.add(glove);
+      } else {
+        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), redShoeMat);
+        shoe.scale.set(0.85, 0.72, 1.55);
+        shoe.position.set(0, -0.65, 0.12);
+        pivot.add(shoe);
+
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 0.12), whiteMat);
+        strap.position.set(0, -0.6, 0.12);
+        pivot.add(strap);
+      }
+      sonicMesh.add(pivot);
+      return pivot;
+    }
+
+    const leftArm = makeLimb(-0.5, 0.3, true);
+    const rightArm = makeLimb(0.5, 0.3, true);
+    const leftLeg = makeLimb(-0.22, -0.4, false);
+    const rightLeg = makeLimb(0.22, -0.4, false);
+
+    const spinBall = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.05, 1),
+      new THREE.MeshStandardMaterial({
+        color: 0x0066ff,
+        emissive: 0x0033cc,
+        flatShading: true
+      })
+    );
+    spinBall.position.y = 1.15;
+    spinBall.visible = false;
+    player.add(spinBall);
+
+    // --- GOLDEN RINGS ---
+    const TOTAL_RINGS = 50;
+    let collectedRings = 0;
+    let rings = [];
+    const ringGeo = new THREE.TorusGeometry(0.65, 0.14, 12, 24);
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0xffd700,
+      emissive: 0x664d00,
+      metalness: 0.8,
+      roughness: 0.2
+    });
+
+    function spawnAllRings() {
+      rings.forEach(r => scene.remove(r));
+      rings = [];
+
+      const positions = [];
+      for (let i = 0; i < 30; i++) {
+        const angle = (i / 30) * Math.PI * 2;
+        const radius = 12 + (i % 3) * 11;
+        const rx = Math.cos(angle) * radius;
+        const rz = Math.sin(angle) * radius;
+        let ry = 1.1;
+
+        for (const p of platforms) {
+          if (Math.abs(rx - p.x) <= p.halfW + 0.8 && Math.abs(rz - p.z) <= p.halfD + 0.8) {
+            ry = Math.max(ry, p.y + 1.1);
+          }
+        }
+        positions.push([rx, ry, rz]);
+      }
+
+      platforms.forEach(p => {
+        positions.push([p.x - 2, p.y + 1.1, p.z]);
+        positions.push([p.x, p.y + 1.1, p.z]);
+        positions.push([p.x + 2, p.y + 1.1, p.z]);
+      });
+
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        positions.push([Math.cos(a) * 5, 1.1, Math.sin(a) * 5]);
+      }
+
+      positions.forEach(([x, y, z]) => {
+        const mesh = new THREE.Mesh(ringGeo, ringMat);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+        rings.push(mesh);
+      });
+    }
+
+    // --- GAME STATE & CONTROLS ---
+    let pos = new THREE.Vector3(0, 0, 8);
+    let velY = 0;
+    let isGrounded = true;
+    let facingAngle = Math.PI;
+    let camYaw = 0;
+    let dashTimer = 0;
+    let isSuperSonic = false;
+    let isStageClear = false;
+    let startTime = performance.now();
+    let finalTimeStr = '0.0';
+
+    const keys = {};
+    let joyX = 0;
+    let joyZ = 0;
+
+    function doJump() {
+      if (isGrounded && !isStageClear) {
+        velY = 0.42;
+        isGrounded = false;
+        playSound('jump');
+      }
+    }
+
+    function doDash() {
+      if (dashTimer <= 0 && !isStageClear) {
+        dashTimer = 35;
+        playSound('dash');
+      }
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space') doJump();
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') doDash();
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // Drag to Orbit Camera (Mouse & Touch)
+    let isDraggingCamera = false;
+    let camTouchId = null;
+    let lastPointerX = 0;
+
+    canvas.addEventListener('mousedown', e => {
+      isDraggingCamera = true;
+      lastPointerX = e.clientX;
+    });
+    window.addEventListener('mouseup', () => {
+      isDraggingCamera = false;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isDraggingCamera) return;
+      const dx = e.clientX - lastPointerX;
+      camYaw -= dx * 0.008;
+      lastPointerX = e.clientX;
+    });
+
+    canvas.addEventListener('touchstart', e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const rect = joyZone.getBoundingClientRect();
+        const insideJoystick =
+          t.clientX >= rect.left && t.clientX <= rect.right &&
+          t.clientY >= rect.top && t.clientY <= rect.bottom;
+        if (!insideJoystick && camTouchId === null) {
+          camTouchId = t.identifier;
+          lastPointerX = t.clientX;
+          break;
+        }
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+      if (camTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === camTouchId) {
+          const dx = t.clientX - lastPointerX;
+          camYaw -= dx * 0.01;
+          lastPointerX = t.clientX;
+          break;
+        }
+      }
+    }, { passive: true });
+
+    function endCamTouch(e) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === camTouchId) {
+          camTouchId = null;
+        }
+      }
+    }
+    canvas.addEventListener('touchend', endCamTouch);
+    canvas.addEventListener('touchcancel', endCamTouch);
+
+    // Touch Joystick Logic
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxRadius = rect.width / 2 - 20;
+
+      let dx = clientX - centerX;
+      let dy = clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyX = dx / maxRadius;
+      joyZ = dy / maxRadius;
+    }
+
+    joyZone.addEventListener('touchstart', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick(e) {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          joyTouchId = null;
+          joyX = 0;
+          joyZ = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+      }
+    }
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    document.getElementById('btn-jump').addEventListener('touchstart', e => {
+      e.preventDefault();
+      doJump();
+    }, { passive: false });
+
+    document.getElementById('btn-dash').addEventListener('touchstart', e => {
+      e.preventDefault();
+      doDash();
+    }, { passive: false });
+
+    function lerpAngle(current, target, t) {
+      let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * t;
+    }
+
+    function activateSuperSonic() {
+      isSuperSonic = true;
+      blueMat.color.setHex(0xffd700);
+      blueMat.emissive.setHex(0x886600);
+      greenEyeMat.color.setHex(0xff1e00);
+      spinBall.material.color.setHex(0xffd700);
+      spinBall.material.emissive.setHex(0xaa7700);
+      quills.forEach(q => q.rotation.x += 0.45);
+      superAura.visible = true;
+      goalGroup.visible = true;
+      document.getElementById('super-banner').classList.add('active');
+      playSound('super');
+    }
+
+    function triggerStageClear() {
+      if (isStageClear) return;
+      isStageClear = true;
+      dashTimer = 0;
+      goalGroup.visible = false;
+      document.getElementById('super-banner').classList.remove('active');
+      playSound('victory');
+
+      const secsNum = parseFloat(finalTimeStr);
+      let rank = 'C';
+      let rankClass = 'rank-c';
+      if (secsNum <= 28) { rank = 'S'; rankClass = 'rank-s'; }
+      else if (secsNum <= 42) { rank = 'A'; rankClass = 'rank-a'; }
+      else if (secsNum <= 60) { rank = 'B'; rankClass = 'rank-b'; }
+
+      document.getElementById('final-rings').textContent = `${collectedRings}/${TOTAL_RINGS}`;
+      document.getElementById('final-time').textContent = `${finalTimeStr}s`;
+      const rankEl = document.getElementById('final-rank');
+      rankEl.textContent = rank;
+      rankEl.className = `stat-val ${rankClass}`;
+
+      setTimeout(() => {
+        document.getElementById('victory-screen').classList.add('show');
+      }, 650);
+    }
+
+    function resetGame() {
+      collectedRings = 0;
+      document.getElementById('ringCount').textContent = '0';
+      pos.set(0, 0, 8);
+      velY = 0;
+      facingAngle = Math.PI;
+      camYaw = 0;
+      dashTimer = 0;
+      isStageClear = false;
+
+      // Reset Super Sonic back to normal Sonic
+      if (isSuperSonic) {
+        isSuperSonic = false;
+        blueMat.color.setHex(0x0054d1);
+        blueMat.emissive.setHex(0x000000);
+        greenEyeMat.color.setHex(0x18a558);
+        spinBall.material.color.setHex(0x0066ff);
+        spinBall.material.emissive.setHex(0x0033cc);
+        quills.forEach((q, idx) => q.rotation.x = defaultQuillRotX[idx]);
+      }
+
+      superAura.visible = false;
+      goalGroup.visible = false;
+      document.getElementById('super-banner').classList.remove('active');
+      document.getElementById('victory-screen').classList.remove('show');
+
+      startTime = performance.now();
+      spawnAllRings();
+    }
+
+    spawnAllRings();
+
+    // --- MAIN GAME LOOP ---
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (!isStageClear) {
+        finalTimeStr = ((performance.now() - startTime) / 1000).toFixed(1);
+        document.getElementById('timer').textContent = finalTimeStr;
+      }
+
+      // Animate Super Sonic Aura
+      if (isSuperSonic) {
+        superAura.rotation.z += 4 * dt;
+        const pulse = 1 + Math.sin(elapsed * 8) * 0.1;
+        superAura.scale.set(pulse, pulse, 1);
+      }
+
+      // Animate Giant Goal Ring & Check Finish Collision
+      if (goalGroup.visible) {
+        giantRing.rotation.y += 2.5 * dt;
+        const distToGoal = Math.hypot(pos.x, pos.z);
+        if (distToGoal < 3.1 && pos.y < 6.0) {
+          triggerStageClear();
+        }
+      }
+
+      if (isStageClear) {
+        // Victory Celebration Pose & Camera Orbit
+        pos.y = 0.6 + Math.sin(elapsed * 4) * 0.25; // Super Sonic victory hover
+        player.position.copy(pos);
+        sonicMesh.visible = true;
+        spinBall.visible = false;
+
+        leftArm.rotation.x = 0;
+        leftArm.rotation.z = -2.4;
+        rightArm.rotation.x = 0;
+        rightArm.rotation.z = 2.4;
+        leftLeg.rotation.x = 0.15;
+        rightLeg.rotation.x = -0.15;
+
+        camYaw += 0.9 * dt;
+        facingAngle = camYaw;
+        player.rotation.y = facingAngle;
+
+        const camDist = 9.5;
+        const camTargetPos = new THREE.Vector3(
+          pos.x + Math.sin(camYaw) * camDist,
+          pos.y + 3.4,
+          pos.z + Math.cos(camYaw) * camDist
+        );
+        camera.position.lerp(camTargetPos, 0.1);
+        camera.lookAt(pos.x, pos.y + 1.6, pos.z);
+
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // Reset arm Z-pose after celebration
+      leftArm.rotation.z = 0;
+      rightArm.rotation.z = 0;
+
+      // Combine Keyboard + Joystick Input
+      let rawX = joyX;
+      let rawZ = joyZ;
+      if (keys['KeyW'] || keys['ArrowUp']) rawZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) rawZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) rawX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) rawX += 1;
+
+      const inputVec = new THREE.Vector2(rawX, rawZ);
+      const isMoving = inputVec.lengthSq() > 0.02;
+
+      if (isMoving) {
+        const magnitude = Math.min(inputVec.length(), 1);
+        inputVec.normalize();
+
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const worldX = inputVec.x * cosY + inputVec.y * sinY;
+        const worldZ = -inputVec.x * sinY + inputVec.y * cosY;
+
+        const targetAngle = Math.atan2(worldX, worldZ);
+        facingAngle = lerpAngle(facingAngle, targetAngle, Math.min(1, 14 * dt));
+
+        let baseSpeed = isSuperSonic ? 26 : 18;
+        if (dashTimer > 0) {
+          dashTimer--;
+          baseSpeed *= 1.85;
+        }
+
+        pos.x += worldX * baseSpeed * magnitude * dt;
+        pos.z += worldZ * baseSpeed * magnitude * dt;
+      } else if (dashTimer > 0) {
+        dashTimer--;
+        const dashSpeed = (isSuperSonic ? 26 : 18) * 1.85;
+        pos.x += Math.sin(facingAngle) * dashSpeed * dt;
+        pos.z += Math.cos(facingAngle) * dashSpeed * dt;
+      }
+
+      // Arena Boundary
+      const distFromCenter = Math.hypot(pos.x, pos.z);
+      if (distFromCenter > ARENA_RADIUS - 1.5) {
+        const angle = Math.atan2(pos.z, pos.x);
+        pos.x = Math.cos(angle) * (ARENA_RADIUS - 1.5);
+        pos.z = Math.sin(angle) * (ARENA_RADIUS - 1.5);
+      }
+
+      // Gravity & Platform Collision
+      velY -= 0.022;
+      pos.y += velY;
+
+      let floorHeight = 0;
+      for (const p of platforms) {
+        if (Math.abs(pos.x - p.x) < p.halfW + 0.5 && Math.abs(pos.z - p.z) < p.halfD + 0.5) {
+          if (pos.y >= p.y - 0.5 && velY <= 0) {
+            floorHeight = Math.max(floorHeight, p.y);
+          }
+        }
+      }
+
+      if (pos.y <= floorHeight) {
+        pos.y = floorHeight;
+        velY = 0;
+        isGrounded = true;
+      }
+
+      // Update Sonic Mesh
+      player.position.copy(pos);
+      player.rotation.y = facingAngle;
+
+      if (dashTimer > 0 || !isGrounded) {
+        sonicMesh.visible = false;
+        spinBall.visible = true;
+        spinBall.rotation.x += 0.5;
+      } else {
+        sonicMesh.visible = true;
+        spinBall.visible = false;
+
+        if (isMoving) {
+          const stride = elapsed * (isSuperSonic ? 22 : 16);
+          leftLeg.rotation.x = Math.sin(stride) * 0.95;
+          rightLeg.rotation.x = -Math.sin(stride) * 0.95;
+          leftArm.rotation.x = -Math.sin(stride) * 0.85;
+          rightArm.rotation.x = Math.sin(stride) * 0.85;
+          sonicMesh.position.y = 1.35 + Math.abs(Math.sin(stride)) * 0.14;
+        } else {
+          leftLeg.rotation.x *= 0.8;
+          rightLeg.rotation.x *= 0.8;
+          leftArm.rotation.x *= 0.8;
+          rightArm.rotation.x *= 0.8;
+          sonicMesh.position.y = 1.35 + Math.sin(elapsed * 4) * 0.04;
+        }
+      }
+
+      // Spin & Collect Rings
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const ring = rings[i];
+        ring.rotation.y += 3.2 * dt;
+
+        const dx = pos.x - ring.position.x;
+        const dy = (pos.y + 1.1) - ring.position.y;
+        const dz = pos.z - ring.position.z;
+        if (dx * dx + dy * dy + dz * dz < 2.6) {
+          scene.remove(ring);
+          rings.splice(i, 1);
+          collectedRings++;
+          document.getElementById('ringCount').textContent = collectedRings;
+          playSound('ring');
+
+          if (collectedRings >= TOTAL_RINGS && !isSuperSonic) {
+            activateSuperSonic();
+          }
+        }
+      }
+
+      // Orbiting Third-Person Camera
+      const camDist = 13.5;
+      const camOffsetX = Math.sin(camYaw) * camDist;
+      const camOffsetZ = Math.cos(camYaw) * camDist;
+      const camTargetPos = new THREE.Vector3(pos.x + camOffsetX, pos.y + 6.8, pos.z + camOffsetZ);
+      camera.position.lerp(camTargetPos, 0.14);
+      camera.lookAt(pos.x, pos.y + 1.5, pos.z);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
